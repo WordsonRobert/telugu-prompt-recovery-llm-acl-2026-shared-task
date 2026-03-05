@@ -1,0 +1,255 @@
+\documentclass[11pt]{article}
+
+% ---------- Basic Layout ----------
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{hyperref}
+\usepackage{multicol}
+\usepackage{titlesec}
+\usepackage{float}
+
+% ---------- Two Column Layout ----------
+\setlength{\columnsep}{0.6cm}
+\renewcommand{\baselinestretch}{1.0}
+
+% ---------- Section Formatting ----------
+\titleformat{\section}
+{\normalfont\large\bfseries}{\thesection}{1em}{}
+
+\titleformat{\subsection}
+{\normalfont\normalsize\bfseries}{\thesubsection}{1em}{}
+
+% ---------- Title ----------
+\title{\textbf{Telugu Prompt-Style Recovery: A Two-Stream Cross-Attention Approach}}
+
+\author{
+	Savith Arivudainambi \\
+	IISER, Kolkata  \\
+	Telangana, India \\
+	\texttt{sa24ms140@iiserkol.ac.in}
+	\and
+	Wordson Robert \\
+	IISER, Kolkata \\
+	Tamil Nadu, India \\
+	\texttt{wr24ms190@iiserkol.ac.in}
+	\and
+	C.Jerin Mahibha \\
+	Meenakshi Sundararajan Engineering College \\
+	Tamil Nadu, India\\
+	\texttt{jerinmahibha@gmail.com}
+	\and
+	Shrey Patnaik \\
+	IISER, Kolkata \\
+	Lucknow, India \\
+	\texttt{sp24ms174@iiserkol.ac.in}
+}
+
+\date{}
+
+\begin{document}
+	
+	\twocolumn[
+	\maketitle
+	\begin{abstract}
+		\noindent
+		Identifying the structure of detailed sentences which show glimpses of various annotation cues, in a low resource language that is morphological rich like Telugu is a challenge. MLP's are not trained on such low resource languages yet. This paper details our proposed solution for the Telugu Prompt-Style Recovery Shared Task at DravidianLangTech @ ACL 2026. We propose a Two-Stream Cross-Attention architecture that usess a shared MuRIL encoder to calculate the relationship between an original transcript and its style-shifted counterpart, helping the MLP to distinguish the styles better and catch the differences better. Through experimentation we have found out that this proposed model handels the signal dilution of the individual labels better than the rest. Our best-performing system achieved a Macro F1-score of 0.2588 on the test set, securing 2nd place out of 13 teams. We have concluded that the local transformation is the main driver for the style recovery in this task.
+	\end{abstract}
+	\vspace{0.5cm}
+	]
+	
+	% ---------- Main Content ----------
+	\section{Introduction}
+	
+	Recognizing the intent and the style used in low resource Indian languages is a very under focused area in NLP research. The regular use of sentient analysis fails these languages because they are not trained on Dravidian languages. These context rich sentences from morphologically diverse languages, especially with context prove to be tough to classify into categories—Formal, Informal, Optimistic, Pessimistic, Humorous, Serious, Inspiring, Authoritative, and Persuasive. 
+	
+	We ran several models, with several different parameters and we tried a myriad of different combinations of techniques. We found that almost 65 percent of stylistic changes in the paragraphs happen within the first 256 words. We found out the the usual techniques such as the hierarchical models, fail spectacularly at aggregating their signals, resulting in F1 score for 2 to 5 percent usually. This proves that extensive signal dilution happens over these long sentences. The model leanred best when it was learning form the semantic difference between the original text and the rewritten version, indicating that the sentences are not captured well by the tone of the original sentences alone, meaning the styling is not absolute.
+	
+	Keeping all these in mind we implemented a Two-Stream Cross-Attention Classifier built on the MuRIL (Multilingual Representations for Indian Languages) backbone. By allowing the style-changed text to compare with the original transcript, our model captures the delta in intent and framing. 
+	
+	\section{Related Works}
+	
+	The field of Telugu Natural Language Processing has evolved significantly with the advent of transformer-based architectures. Dowlagar and Mamidi~\cite{dowlagar2021} established foundational benchmarks by evaluating BERT and Multilingual BERT (mBERT) for hate speech detection in Telugu. Their research highlighted that while mBERT provides a robust starting point, the language's agglutinative nature requires specialized fine-tuning to capture subtle morphological shifts. Building upon this, Kakarla and Venkata~\cite{kakarla2025} focused on the complexities of code-mixed Telugu-English content. By utilizing models like TeluguHateBERT and Hindi-Abusive-MuRIL, they demonstrated that pre-training on linguistically similar Indian languages significantly improves the detection of aggressive intent compared to generic multilingual models.
+	
+	In the broader context of Dravidian languages, Dave et al.~\cite{dave2021} presented a hybrid approach combining MuRIL embeddings with character N-grams. Their work in the DravidianLangTech workshop proved that MuRIL is superior for low-resource scripts like Telugu because it retains regional semantic nuances that are often ``washed out'' in globally trained models. Furthermore, Arunachalam and Maheswari~\cite{arunachalam2024} introduced ensemble transformer methods to address social media cleanup. Their study emphasized that custom preprocessing, such as aggressive stemming, is vital for Dravidian scripts to reduce vocabulary sparsity. Finally, the theoretical shift toward dual-representation learning is supported by Li et al.~\cite{li2022}, whose work on two-stream transformers showed that cross-attention fusion between original and modified text segments allows a model to adaptively extract ``difference features'' that single-stream encoders often ignore. These studies collectively justify the use of a MuRIL-based two-stream cross-attention model for stylistic and offensive speech classification in Telugu.
+	
+	\section{Data Preparation and Style Definitions}
+	
+	The dataset for this task consists of Telugu transcript excerpts paired with their style-shifted versions. To ensure model robustness and prevent label leakage, we performed several preprocessing steps prior to training.
+	
+	\subsection{Data Labeling}
+	
+	The task requires classification into nine distinct categories. We mapped these labels to a numerical index  as follows:
+	
+	\begin{table}[h]
+		\centering
+		\small
+		\begin{tabular}{ll}
+			\hline
+			\textbf{ID} & \textbf{Stylistic Category} \\ \hline
+			0 & Authoritative \\
+			1 & Formal \\
+			2 & Humorous \\
+			3 & Informal \\
+			4 & Inspiring \\
+			5 & Optimistic \\
+			6 & Persuasive \\
+			7 & Pessimistic \\
+			8 & Serious \\ \hline
+		\end{tabular}
+		\caption{Label mapping for the 9-way Telugu style classification.}
+		\label{tab:labels}
+	\end{table}
+	
+	\subsection{Preprocessing}
+	
+	We utilized the \texttt{google/muril-base-cased} tokenizer to process the Telugu Unicode script. Based on our locality analysis, which indicated that over 60\% of stylistic cues are concentrated at the beginning of the text, we applied a truncation strategy with a \textbf{maximum sequence length of 256 tokens}. In the test set where original transcripts were missing, the system was designed to fall back to a self-attention mechanism by processing the style-changed text through both input streams of the architecture. This ensures that even in the absence of a reference transcript, the model maintains structural consistency in its feature extraction layers.
+	
+	\section{Methodology}
+	
+	Our proposed architecture, the \textbf{Two-Stream Cross-Attention Classifier}, is designed to capture the stylistic "delta" between an original Telugu transcript and its rewritten version. Unlike single-stream models that treat style as an absolute property of a single text, our approach models style as a relational transformation.
+	
+	\subsection{Formalism}
+	
+	Let $\mathcal{S}_{orig}$ and $\mathcal{S}_{chg}$ denote the input sequences for the original transcript and the style-shifted text, respectively. Both sequences are passed through a shared MuRIL encoder $\mathcal{E}$ to obtain dense hidden representations:
+	
+	\begin{equation}
+		H_{orig} = \mathcal{E}(\mathcal{S}_{orig}), \quad H_{chg} = \mathcal{E}(\mathcal{S}_{chg})
+	\end{equation}
+	
+	where $H \in \mathbb{R}^{L \times d}$ (with $L=256$ and $d=768$). To capture the specific stylistic shifts, we implement a Cross-Attention mechanism where the style-changed hidden states act as the Query ($Q$), while the original hidden states provide the Key ($K$) and Value ($V$):
+	
+	\begin{equation}
+		Q = H_{chg}W^Q, \quad K = H_{orig}W^K, \quad V = H_{orig}W^V
+	\end{equation}
+	
+	To prevent signal dilution from padding tokens, we apply a Key Padding Mask $M \in \{0, -\infty\}^{L}$. The attended representation $Z$ is computed as:
+	
+	\begin{equation}
+		Z = \text{Softmax}\left(\frac{QK^T}{\sqrt{d_k}} + M\right)V
+	\end{equation}
+	
+	Following the attention operation, we apply a residual connection and Layer Normalization ($\text{LN}$) to stabilize the enriched features:
+	
+	\begin{equation}
+		H_{final} = \text{LN}(H_{chg} + \text{Dropout}(Z))
+	\end{equation}
+	
+	The final stylistic classification $\hat{y}$ is derived from the pooled representation of the \texttt{[CLS]} token at index 0. Figure~\ref{fig:architecture} shows our complete architecture.
+	
+	\begin{figure}[h]
+		\centering
+		\includegraphics[width=0.48\textwidth]{architecture_diagram.png}
+		\caption{Two-Stream Cross-Attention architecture.}
+		\label{fig:architecture}
+	\end{figure}
+	
+	\section{Results and Discussion}
+	
+	\subsection{Performance Metrics}
+	
+	We evaluated the model over 5 epochs using the AdamW optimizer with a learning rate of $2 \times 10^{-5}$. The performance reached its peak at Epoch 3, as shown in Table~\ref{tab:overall}.
+	
+	\begin{table}[h]
+		\centering
+		\small
+		\begin{tabular}{lc}
+			\hline
+			\textbf{Metric} & \textbf{Value} \\ \hline
+			Total Samples & 301 \\
+			Correct & 81 (26.9\%) \\
+			Errors & 220 (73.1\%) \\
+			Accuracy & 0.2691 \\
+			F1 (Macro) & 0.2588 \\
+			\hline
+		\end{tabular}
+		\caption{Test set performance.}
+		\label{tab:overall}
+	\end{table}
+	
+	\begin{table}[h]
+		\centering
+		\small
+		\begin{tabular}{lcc}
+			\hline
+			\textbf{True → Predicted} & \textbf{Count} & \textbf{\%} \\ \hline
+			Serious → Formal & 17 & 7.7\% \\
+			Authoritative → Formal & 12 & 5.5\% \\
+			Humorous → Informal & 11 & 5.0\% \\
+			Inspiring → Persuasive & 9 & 4.1\% \\
+			Serious → Informal & 9 & 4.1\% \\
+			Optimistic → Persuasive & 9 & 4.1\% \\
+			Humorous → Formal & 8 & 3.6\% \\
+			Inspiring → Optimistic & 8 & 3.6\% \\
+			Other & 167 & 75.9\% \\
+			\hline
+			\textbf{Total} & \textbf{220} & \textbf{100.0\%} \\
+			\hline
+		\end{tabular}
+		\caption{Top misclassifications.}
+		\label{tab:confusions}
+	\end{table}
+	
+	\begin{table}[h]
+		\centering
+		\small
+		\begin{tabular}{lccc}
+			\hline
+			\textbf{Style} & \textbf{Prec} & \textbf{Rec} & \textbf{F1} \\ \hline
+			Authoritative & 0.33 & 0.10 & 0.15 \\
+			Formal & 0.20 & 0.39 & 0.27 \\
+			Humorous & 0.35 & 0.26 & 0.30 \\
+			Informal & 0.27 & 0.43 & 0.33 \\
+			Inspiring & 0.33 & 0.11 & 0.16 \\
+			Optimistic & 0.34 & 0.36 & 0.35 \\
+			Persuasive & 0.24 & 0.43 & 0.31 \\
+			Pessimistic & 0.30 & 0.36 & 0.33 \\
+			Serious & 0.27 & 0.09 & 0.13 \\
+			\hline
+			\textbf{Macro} & \textbf{0.29} & \textbf{0.28} & \textbf{0.26} \\
+			\hline
+		\end{tabular}
+		\caption{Per-class metrics.}
+		\label{tab:perclass}
+	\end{table}
+	
+	\subsection{Analysis of Findings}
+	
+	\textbf{The Overfitting Pivot:} We observed that while Training Loss continued to decline from 2.14 to 1.20, the Validation Loss began to rise after Epoch 3. This indicates that the model began to memorize specific vocabulary markers for the nine style labels rather than learning generalizable stylistic shifts.
+	
+	\textbf{Locality vs. Hierarchy:} Our experiments with 256-token truncation were significantly more successful than hierarchical "chunking" methods. This suggests that stylistic markers in Telugu are heavily localized; the dilution of signals in longer sequences (as seen in the 2-5\% F1 scores of hierarchical models) is a major bottleneck for style recovery in low-resource languages.
+	
+	\subsection{Error Analysis}
+	
+	The confusion matrix reveals three semantic clusters: Professional styles (Formal--Authoritative--Serious, 41 confusions), Casual styles (Informal--Humorous, 14 confusions), and Motivational styles (Inspiring--Optimistic--Persuasive, 26 confusions). The model systematically overpredicted Formal (75 predictions vs. 38 true) while underpredicting Serious (15 vs. 47 true). Best performers were Optimistic (F1=0.35) and Informal (F1=0.33) with clear lexical markers, while Serious (F1=0.13) and Authoritative (F1=0.15) struggled due to subtle tonal differences the 256-token window failed to capture.
+	
+	\section{Conclusion}
+	
+	This paper presented a Two-Stream Cross-Attention approach for the Telugu Prompt-Style Recovery task. By modeling the semantic delta between original and shifted texts, our system effectively identifies stylistic intent in morphologically rich sentences. Our findings suggest that local semantic transformation, particularly in the initial segments of the document, is the primary driver of style identification. Future work will explore the use of RAG-based systems to recover missing transcripts in the test sets.
+	
+	\begin{thebibliography}{99}
+		\bibitem{muril} Khanuja, S., et al. (2021). MuRIL: Multilingual Representations for Indian Languages. \textit{arXiv preprint arXiv:2103.10730}.
+		
+		\bibitem{dravidianlangtech} Organizers. (2026). Shared Task on Telugu Prompt-Style Recovery. \textit{DravidianLangTech @ ACL 2026}.
+		
+		\bibitem{dowlagar2021} Dowlagar, S., \& Mamidi, R. (2021). Using BERT and Multilingual BERT models for Hate Speech Detection. \textit{arXiv preprint arXiv:2101.09007}.
+		
+		\bibitem{kakarla2025} Kakarla, S., \& Venkata, G. S. B. (2025). Code-Mixed Telugu-English Hate Speech Detection. \textit{arXiv:2502.10632}.
+		
+		\bibitem{dave2021} Dave, B., et al. (2021). Offensive Language identification in Dravidian Languages using TF-IDF Char N-grams and MuRIL. \textit{Proceedings of the First Workshop on Speech and Language Technologies for Dravidian Languages}.
+		
+		\bibitem{arunachalam2024} Arunachalam, et al. (2024). Enhanced Detection of Hate Speech in Dravidian Languages. \textit{IJIKM Volume 19}.
+		
+		\bibitem{li2022} Li, et al. (2022). Multilabel Text Classification Algorithm Based on Fusion of Two Stream Transformer. \textit{MDPI Electronics}.
+	\end{thebibliography}
+	
+\end{document}
